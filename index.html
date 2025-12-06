@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Audio Flashcards</title>
+    <style>
+        /* --- DESIGN LIKE REFERENCE IMAGE --- */
+        
+        :root {
+            --bg-color: #dce4eb; /* Светлый серо-голубой фон */
+            --card-bg: #ffffff;
+            --primary-gradient: linear-gradient(135deg, #a855f7 0%, #3b82f6 100%); /* Фиолетовый в синий */
+            --play-shadow: rgba(59, 130, 246, 0.4);
+            
+            --btn-outline-border: #dae0e8;
+            --btn-outline-bg: #f5f8fc;
+            --btn-outline-text: #2f65d6;
+            
+            --btn-success-bg: #def2e3;
+            --btn-success-text: #1d6f3b;
+            
+            --pill-bg: #eef1f6;
+            --pill-text: #374151;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Основная белая карточка */
+        .card-container {
+            background: var(--card-bg);
+            width: 90vw;
+            max-width: 380px; /* Размер как на мобильном */
+            border-radius: 32px; /* Сильное закругление */
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+            padding: 24px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Счетчик (таблетка сверху) */
+        .counter-pill {
+            background-color: var(--pill-bg);
+            color: var(--pill-text);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 30px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Кнопка Play */
+        .play-wrapper {
+            margin-bottom: 40px;
+            position: relative;
+        }
+        
+        #audio-play-button {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--primary-gradient);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 25px var(--play-shadow);
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
+            position: relative;
+            z-index: 2;
+        }
+        
+        #audio-play-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 5px 15px var(--play-shadow);
+        }
+
+        /* Декоративное свечение за кнопкой (как на фото) */
+        .play-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 130px;
+            height: 130px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, rgba(59, 130, 246, 0.0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .play-icon {
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 14px 0 14px 22px;
+            border-color: transparent transparent transparent #ffffff;
+            margin-left: 6px;
+            border-radius: 2px;
+        }
+
+        /* Секция с вопросом и ответом */
+        .qa-section {
+            width: 100%;
+            margin-bottom: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Кнопки действий (стиль как на фото) */
+        .action-button {
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 25px; /* Pill shape */
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        /* Стиль кнопки "Показать вопрос" (Outline Blue) */
+        #question-button.flashcard-button {
+            background-color: var(--btn-outline-bg);
+            border: 1px solid var(--btn-outline-border);
+            color: var(--btn-outline-text);
+        }
+
+        /* Стиль кнопки "Показать ответ" (Light Green) */
+        #answer-button.flashcard-button {
+            background-color: var(--btn-success-bg);
+            border: none;
+            color: var(--btn-success-text);
+        }
+        
+        /* Когда текст показан */
+        .flashcard-text-visible {
+            background: transparent !important;
+            border: none !important;
+            color: #1c1c1e !important;
+            font-size: 18px;
+            font-weight: 500;
+            padding: 10px;
+            cursor: default;
+            pointer-events: none;
+            line-height: 1.4;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Навигация (Back / Next) */
+        .controls-row {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-top: auto; /* Push to bottom if height changes */
+        }
+
+        .nav-btn {
+            flex: 1;
+            padding: 14px 20px;
+            border-radius: 25px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        .nav-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .nav-btn:disabled {
+            opacity: 0.4;
+            cursor: default;
+            transform: none !important;
+        }
+
+        /* Кнопка Назад (Серый) */
+        #back-button {
+            background-color: var(--pill-bg);
+            color: var(--pill-text);
+        }
+
+        /* Кнопка Далее (Градиент) */
+        #next-button {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Иконки стрелок */
+        .arrow-icon {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body>
+    
+    <audio id="clickSound" src="1.mp3" preload="auto"></audio>
+    <audio id="questionAudio" preload="auto"></audio>
+
+    <!-- Единая карточка, как на дизайне -->
+    <div class="card-container">
+        
+        <!-- 1. Счетчик внутри карточки -->
+        <div class="counter-pill" id="counter">1 / 18</div>
+
+        <!-- 2. Кнопка Play по центру -->
+        <div class="play-wrapper">
+            <div class="play-glow"></div>
+            <button id="audio-play-button" onclick="playQuestionAudio()">
+                <span class="play-icon"></span>
+            </button>
+        </div>
+
+        <!-- 3. Секция Вопрос / Ответ -->
+        <div class="qa-section">
+            <button class="action-button flashcard-button" id="question-button" onclick="showText('question')">
+                Показать вопрос
+            </button>
+            
+            <button class="action-button flashcard-button" id="answer-button" onclick="showText('answer')">
+                Показать ответ
+            </button>
+        </div>
+
+        <!-- 4. Навигация внизу карточки -->
+        <div class="controls-row">
+            <button class="nav-btn" id="back-button" onclick="changeCard(-1)" disabled>
+                <span class="arrow-icon">←</span> Назад
+            </button>
+            <button class="nav-btn" id="next-button" onclick="changeCard(1)" disabled>
+                Далее <span class="arrow-icon">→</span>
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- ДАННЫЕ: ВОПРОС-ОТВЕТ (18 пар) ---
+        const qna = [
+            { q: "What is your phone number?", a: "My phone number is 555-1234." },
+            { q: "What is his phone number?", a: "His number is 555-9876." },
+            { q: "What is her phone number?", a: "Her number is 555-4321." },
+            { q: "Are they students?", a: "Yes, they are students." },
+            { q: "Is it cold today?", a: "No, it isn't cold today." },
+            { q: "What is your name?", a: "My name is Alice." },
+            { q: "How are you?", a: "I'm great, thank you!" },
+            { q: "What is your surname?", a: "My surname is Brown." },
+            { q: "What is your job?", a: "I'm a doctor." },
+            { q: "Where are you from?", a: "I'm from Canada." },
+            { q: "Are you American?", a: "Yes, I am American." },
+            { q: "Is the apple sweet?", a: "Yes, it's very sweet." },
+            { q: "Are the vegetables fresh?", a: "Yes, they are fresh." },
+            { q: "Is the fish on the table?", a: "No, the fish is in the fridge." },
+            { q: "What is it?", a: "It's a laptop." },
+            { q: "How much is the cheese?", a: "It is five dollars." },
+            { q: "Where is the milk?", a: "The milk is on the table." },
+            { q: "How old are you?", a: "I am 25 (twenty-five) years old." }
+        ];
+
+        // --- ЛОГИКА ИГРЫ И ЗВУК (БЕЗ ИЗМЕНЕНИЙ) ---
+        
+        let currentIndex = 0;
+        let shuffledQna; 
+
+        const counter = document.getElementById('counter');
+        const questionAudio = document.getElementById('questionAudio');
+        const clickSound = document.getElementById('clickSound');
+        const questionButton = document.getElementById('question-button');
+        const answerButton = document.getElementById('answer-button');
+        const nextButton = document.getElementById('next-button');
+        const backButton = document.getElementById('back-button');
+
+        // Функция для генерации имени файла
+        function getAudioFileName(question) {
+            // Удаляем знаки препинания (вопросительный знак), оставляем буквы, цифры, пробелы
+            let cleanName = question.replace(/[?=.,!]/g, '').trim();
+            return cleanName + '.mp3';
+        }
+        
+        // Воспроизведение звука нажатия
+        function playClickSound() {
+            const soundClone = clickSound.cloneNode(); 
+            soundClone.play().catch(e => {
+                // Игнорируем ошибку, если браузер блокирует
+            });
+        }
+        
+        // Воспроизведение аудио вопроса
+        function playQuestionAudio() {
+            questionAudio.play().catch(e => {
+                console.log("Audio playback blocked or file not found.");
+            });
+        }
+
+        // Перемешивание (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                let j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // Функция, которая превращает кнопку в текст
+        function showText(type) {
+            playClickSound();
+
+            const button = type === 'question' ? questionButton : answerButton;
+            const text = type === 'question' ? shuffledQna[currentIndex].q : shuffledQna[currentIndex].a;
+
+            // Устанавливаем текст
+            button.innerText = text;
+            // Меняем класс на стиль текста
+            button.classList.add('flashcard-text-visible');
+            button.classList.remove('flashcard-button');
+        }
+
+
+        function loadCard(index) {
+            if (index < 0 || index >= shuffledQna.length) {
+                return;
+            }
+            
+            currentIndex = index;
+            const cardData = shuffledQna[currentIndex];
+
+            // 1. Сброс состояния кнопок в режим "Скрыто"
+            // Вопрос
+            questionButton.innerText = 'Показать вопрос';
+            questionButton.classList.remove('flashcard-text-visible');
+            questionButton.classList.add('flashcard-button');
+            
+            // Ответ
+            answerButton.innerText = 'Показать ответ';
+            answerButton.classList.remove('flashcard-text-visible');
+            answerButton.classList.add('flashcard-button');
+            
+            // 2. Обновление прогресса
+            counter.innerText = `${currentIndex + 1} / ${shuffledQna.length}`;
+            
+            // 3. Установка аудио источника
+            const audioFileName = getAudioFileName(cardData.q);
+            questionAudio.src = audioFileName;
+            questionAudio.load(); 
+            
+            // 4. Обновление кнопок навигации
+            backButton.disabled = (currentIndex === 0);
+            nextButton.disabled = (currentIndex === shuffledQna.length - 1);
+        }
+
+        // Логика смены карточки (direction = 1 для Next, -1 для Back)
+        function changeCard(direction) {
+            let newIndex = currentIndex + direction;
+
+            if (newIndex >= 0 && newIndex < shuffledQna.length) {
+                loadCard(newIndex);
+            } else if (newIndex >= shuffledQna.length) {
+                alert("Это была последняя карточка!");
+                return;
+            }
+            playClickSound(); // Звук нажатия на навигационные кнопки
+        }
+
+        function init() {
+            // Перемешиваем данные один раз при запуске
+            shuffledQna = shuffle([...qna]); 
+            
+            loadCard(currentIndex);
+        }
+
+        // Запуск
+        init();
+
+    </script>
+</body>
+</html>
